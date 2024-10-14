@@ -7,6 +7,9 @@ readme = "README.md"
 
 [tool.poetry.dependencies]
 python = "^3.10"
+scipy = "^1.14.1"
+jax = "^0.4.34"
+nmf = {git = "https://gitlab.vliz.be/research/nmf", branch="master"}
 
 
 [build-system]
