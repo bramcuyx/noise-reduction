@@ -67,11 +67,19 @@ def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post
     NFFT = total_post.shape[0]
     prob_post = np.zeros(NFFT)
     prob_pre = np.zeros(NFFT)
+    
+    # need to weigh for number of event frames
+    total_eventbins = np.sum(mask)
     for i in range(NFFT):
         # calculate the histogram of the total signal for frequency i
         
         range_hist_pre = (np.min(total_pre[i,:]), np.max(total_pre[i,:]))
         range_hist_post = (np.min(total_post[i,:]), np.max(total_post[i,:]))
+        
+        event_bins = np.sum(mask[i,:])
+        
+        if event_bins == 0:
+            continue
         
         masked_pre = total_pre[i,:][mask[i,:]]
         masked_post = total_post[i,:][mask[i,:]]
@@ -96,13 +104,13 @@ def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post
         probability_post = np.sum(overlap_post)/np.sum(union_post)
         probability_post = np.sum(overlap_pre)/np.sum(union_pre)
         
-        prob_post[i] = probability_post
-        prob_pre[i] = probability_pre
+        prob_post[i] = probability_post*event_bins/total_eventbins
+        prob_pre[i] = probability_pre*event_bins/total_eventbins
         
-    prob_post= np.mean(prob_post[mask])
-    prob_pre = np.mean(prob_pre[mask])
+    prob_post= np.sum(prob_post)
+    prob_pre = np.sum(prob_pre)
     
-    return prob_post- prob_pre
+    return prob_pre - prob_post
         
     
     
