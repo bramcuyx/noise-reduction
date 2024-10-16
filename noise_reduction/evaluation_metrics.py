@@ -1,6 +1,7 @@
 # Implement in this file
 # SNR_improvement
 # probability of misclassification
+import numpy as np
 
 def SNR(noise_pre, signal_pre, noise_post, signal_post, mask):
     '''
@@ -38,3 +39,72 @@ def SNR(noise_pre, signal_pre, noise_post, signal_post, mask):
     
     broadband_snr = SNR_after - SNR_before
     return masked_snr, broadband_snr
+
+def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post, mask):
+    '''
+    Calculate the probability of misclassification
+    
+    Parameters
+    ----------
+    noise_pre: np.array
+        The noise before applying the noise reduction
+    signal_pre: np.array
+        The signal before applying the noise reduction
+    noise_post: np.array
+        The noise after applying the noise reduction
+    signal_post: np.array
+        The signal after applying the noise reduction
+        
+    Returns
+    -------
+    masked_probability: float
+        The probability of misclassification where signal is active
+ 
+    '''
+    total_post = noise_post + signal_post
+    total_pre = noise_pre + signal_pre
+    
+    NFFT = total_post.shape[0]
+    prob_post = np.zeros(NFFT)
+    prob_pre = np.zeros(NFFT)
+    for i in range(NFFT):
+        # calculate the histogram of the total signal for frequency i
+        
+        range_hist_pre = (np.min(total_pre[i,:]), np.max(total_pre[i,:]))
+        range_hist_post = (np.min(total_post[i,:]), np.max(total_post[i,:]))
+        
+        masked_pre = total_pre[i,:][mask[i,:]]
+        masked_post = total_post[i,:][mask[i,:]]
+        
+        inverse_mask = np.logical_not(mask[i,:])
+        
+        demasked_pre = total_pre[i,:][inverse_mask]
+        demasked_post = total_post[i,:][inverse_mask]
+        
+        hist_pre_sig, bins_pre = np.histogram(masked_pre[i,:], bins=100, range=range_hist_pre, density=True)
+        hist_post_sig, bins_post = np.histogram(masked_post[i,:], bins=100, range=range_hist_post, density=True)
+        
+        hist_pre_noise, bins_pre = np.histogram(demasked_pre[i,:], bins=100, range=range_hist_pre, density=True)
+        hist_post_noise, bins_post = np.histogram(demasked_post[i,:], bins=100, range=range_hist_post, density=True)
+        
+        overlap_pre = np.minimum(hist_pre_sig, hist_pre_noise)
+        overlap_post = np.minimum(hist_post_sig, hist_post_noise)
+        
+        union_pre = np.maximum(hist_pre_sig, hist_pre_noise)
+        union_post = np.maximum(hist_post_sig, hist_post_noise)
+        
+        probability_post = np.sum(overlap_post)/np.sum(union_post)
+        probability_post = np.sum(overlap_pre)/np.sum(union_pre)
+        
+        prob_post[i] = probability_post
+        prob_pre[i] = probability_pre
+        
+    prob_post= np.mean(prob_post[mask])
+    prob_pre = np.mean(prob_pre[mask])
+    
+    return prob_post- prob_pre
+        
+    
+    
+    
+    
