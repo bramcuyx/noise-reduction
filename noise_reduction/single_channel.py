@@ -1,7 +1,7 @@
 from nmf import nmf
 import numpy as np
 from numba import njit
-from read_audio import read_spectrogram
+from noise_reduction.read_audio import read_spectrogram
 
 
 # Start with activity detection on a fixed chunk of spectrogram
