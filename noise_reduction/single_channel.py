@@ -8,7 +8,7 @@ from noise_reduction.read_audio import read_spectrogram
 # 10s, 128 fft bins, 64 bins overlap, 48khz sampling rate
 # 10s = 480000 samples ==> this corresponds to 7500 frames of 
 
-def estimate_mask(spectrogram, method = 'nmf', rank = 25, maxiter = 500, alpha = 1e-2, beta = 1e-8):
+def estimate_mask(spectrogram, method = 'nmf', rank = 15, maxiter = 500, alpha = 1e-2, beta = 1e-8):
     '''
     Estimate the mask of the signal in a spectrogram
     
@@ -40,7 +40,7 @@ def estimate_mask(spectrogram, method = 'nmf', rank = 25, maxiter = 500, alpha =
         G_ordered = G[np.argsort(np.sum(B**2, axis= 0)*np.sum(G, axis= 1)),:]
         
         # Get the low rank reconstucted spectrogram --> assumption here is that noise shows up as high total energy
-        reconstruction = np.log10(B_ordered[:,0:10]@G_ordered[0:10,:])
+        reconstruction = np.log10(B_ordered[:,0:12]@G_ordered[0:12,:])
         
         # Find outliers 
         mu = reconstruction.mean(axis = 1)
@@ -186,8 +186,9 @@ def single_channel_denoising(wav_path, method = 'nmf', rank = 25, maxiter = 500,
     mask =np.zeros_like(spectrogram)
     # Process the spectrogram in 10s chunks
     index = 0
-    hop_length = 5*samplerate/64 # Number of frames to move forward in the spectrogram
-    window_length = 10*samplerate/64 # Number of frames in the window for the mask calculation
+    
+    hop_length = 5*samplerate/overlap # Number of frames to move forward in the spectrogram
+    window_length = 10*samplerate/overlap # Number of frames in the window for the mask calculation
     
     # Use an overlap save method where the first 5s are saved of every 10s window
     N_windows = spectrogram.shape[1]
