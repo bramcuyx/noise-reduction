@@ -113,7 +113,7 @@ def wiener_filter(spectrogram, vad, alpha=0.1, Xi=1e-4, beta=0.92, verbose=False
 
 
         
-def accumulate_mask(spectrogram, mask, hop_length, window_length):
+def accumulate_mask(spectrogram, hop_length, window_length):
     '''
     Accumulate the mask over the spectrogram
     
@@ -121,8 +121,6 @@ def accumulate_mask(spectrogram, mask, hop_length, window_length):
     ----------
     spectrogram: np.array
         The spectrogram to accumulate the mask over
-    mask: np.array
-        The mask to accumulate
     hop_length: int
         The number of frames to move forward in the spectrogram
     window_length: int
