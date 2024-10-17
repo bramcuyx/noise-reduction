@@ -42,3 +42,4 @@ def read_spectrogram(wav_path, resample = 48000, overlap = 128, n_fft = 256, mul
     # Calculate the spectrogram
     spectrogram = stft(data, fs = samplerate, nperseg = n_fft, noverlap = overlap)[2]
     return samplerate, spectrogram
+

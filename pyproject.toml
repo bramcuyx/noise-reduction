@@ -10,6 +10,7 @@ python = "^3.10"
 scipy = "^1.14.1"
 jax = "^0.4.34"
 nmf = {git = "https://gitlab.vliz.be/research/nmf", branch="master"}
+numba = "^0.60.0"
 
 
 [build-system]
