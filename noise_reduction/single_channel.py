@@ -132,8 +132,9 @@ def accumulate_mask(spectrogram, hop_length, window_length):
     mask_accumulator: np.array
         The accumulated mask
     '''
-    
-    mask_accumulator = np.zeros_like(spectrogram)
+    NFFT = spectrogram.shape[0]
+    L = spectrogram.shape[1]
+    mask_accumulator = np.zeros((NFFT, L),dtype=bool)
     index = 0
     N_windows = spectrogram.shape[1]
     while index + hop_length < N_windows:
