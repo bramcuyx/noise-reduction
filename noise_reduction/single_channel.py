@@ -53,7 +53,7 @@ def estimate_mask(spectrogram, method = 'nmf', rank = 15, maxiter = 500, alpha =
     return mask
 
 # @njit
-def wiener_filter(spectrogram, mask, alpha=0.1, Xi=1e-4, beta=0.92, verbose=False):
+def wiener_filter(spectrogram, mask, alpha=0.1, Xi=1e-4, beta=0.92):
     
     '''
     Apply a wiener filter to a spectrogram
@@ -106,10 +106,8 @@ def wiener_filter(spectrogram, mask, alpha=0.1, Xi=1e-4, beta=0.92, verbose=Fals
             wiener_filt[j,i] = sig_s[j,i] / (sig_s[j,i] + sig_n[j,i])
             signal_estimate[j,i] = wiener_filt[j,i] * spectrogram[j,i]
     
-    if verbose:
-        return signal_estimate, wiener_filt, sig_s, sig_n
+    return signal_estimate, wiener_filt, sig_s, sig_n
     
-    return signal_estimate
 
 
         
@@ -150,7 +148,7 @@ def accumulate_mask(spectrogram, hop_length, window_length):
     
     return mask_accumulator
 
-def single_channel_denoising(wav_path, method = 'nmf', rank = 25, maxiter = 500, alpha = 1e-2, beta = 1e-8, alpha_wiener=0.1, Xi=1e-4, beta_wiener=0.92, resample = 48000, verbose = False):
+def single_channel_denoising(wav_path, alpha_wiener=0.1, Xi=1e-4, beta_wiener=0.92, resample=48000, verbose=False, hop_length=2.5, window_length=10):
     '''
     Denoise a single channel wav file
     
@@ -158,54 +156,42 @@ def single_channel_denoising(wav_path, method = 'nmf', rank = 25, maxiter = 500,
     ----------
     wav_path: str
         The path to the wav file
-    method: str
-        The method to use to estimate the mask
-    rank: int
-        The rank of the NMF decomposition
-    maxiter: int
-        The maximum number of iterations
-    alpha: float
-        The alpha parameter of the NMF
-    beta: float
-        The beta parameter of the NMF
     alpha_wiener: float
         The alpha parameter of the wiener filter
     Xi: float
         The Xi parameter of the wiener filter
     beta_wiener: float
         The beta parameter of the wiener filter
+    resample: int
+        The resampling rate
+    hop_length: float
+        The hop length in seconds
+    window_length: float
+        The window length in seconds
         
     Returns
     -------
-    signal_estimate: np.array
+    signal_estimate: np.ndarray
         The estimated signal after denoising
     '''
     
     # Read the wav file and resample if needed
-    samplerate, spectrogram = read_spectrogram(wav_path, resample = resample, overlap = 64, n_fft = 128, multichannel = False)
-    mask =np.zeros_like(spectrogram)
-    # Process the spectrogram in 10s chunks
-    index = 0
+    samplerate, spectrogram = read_spectrogram(wav_path, resample=resample, overlap=64, n_fft=128, multichannel=False)
     
-    hop_length = 5*samplerate/overlap # Number of frames to move forward in the spectrogram
-    window_length = 10*samplerate/overlap # Number of frames in the window for the mask calculation
+    # Process the spectrogram in chunks
+    hop_length = int(hop_length * samplerate / 64)  # Number of frames to move forward in the spectrogram
+    window_length = int(window_length * samplerate / 64)  # Number of frames in the window for the mask calculation
     
-    # Use an overlap save method where the first 5s are saved of every 10s window
-    N_windows = spectrogram.shape[1]
-    # calculate the spectrogram for the whole file
-    # then, calculate the mask in chunks of 10s
-    # Using the accumulated mask apply the wiener filter
-    mask = accumulate_mask(spectrogram, hop_length = hop_length, window_length = window_length)
+    # Calculate the mask in chunks
+    mask = accumulate_mask(spectrogram, hop_length=hop_length, window_length=window_length)
     
-
-    signal_estimate, wiener_filt, sig_s, sig_n = wiener_filter(spectrogram, mask, alpha=alpha_wiener, Xi=Xi, beta=beta_wiener, verbose=True)
+    # Apply the Wiener filter using the accumulated mask
+    signal_estimate, wiener_filt, sig_s, sig_n = wiener_filter(spectrogram, mask, alpha=alpha_wiener, Xi=Xi, beta=beta_wiener)
         
-    if verbose:
-        return signal_estimate, wiener_filt, sig_s, sig_n
-    else:
-        return signal_estimate
+   
+    return signal_estimate, wiener_filt, sig_s, sig_n, mask
 
-def single_channel_denoising_data(spectrogram, fs, alpha_wiener=0.1, Xi=1e-4, beta_wiener=0.92, resample = 48000, verbose = False):
+def single_channel_denoising_data(spectrogram, fs, alpha_wiener=0.1, Xi=1e-4, beta_wiener=0.92, hop_length = 2.5, window_length = 10):
     '''
     Denoise a single channel wav file
     
@@ -219,45 +205,38 @@ def single_channel_denoising_data(spectrogram, fs, alpha_wiener=0.1, Xi=1e-4, be
         The method to use to estimate the mask
     rank: int
         The rank of the NMF decomposition
-    maxiter: int
-        The maximum number of iterations
-    alpha: float
-        The alpha parameter of the NMF
-    beta: float
-        The beta parameter of the NMF
     alpha_wiener: float
         The alpha parameter of the wiener filter
     Xi: float
         The Xi parameter of the wiener filter
     beta_wiener: float
         The beta parameter of the wiener filter
+    hop_length: float
+        The hop length in seconds
+    window_length: float
+        The window length in seconds
         
     Returns
     -------
-    signal_estimate: np.array
+    signal_estimate: np.ndarray
         The estimated signal after denoising
     '''
     
     NFFT = spectrogram.shape[0]
-    overlap = 64
+    overlap = int(NFFT/2)
     Nframes = spectrogram.shape[1]
-    # Process the spectrogram in 10s chunks
-    index = 0
-    
-    hop_length = int(2.5*fs/overlap) # Number of frames to move forward in the spectrogram
-    window_length = int(5*fs/overlap) # Number of frames in the window for the mask calculation
+        
+    hop_length = int(hop_length*fs/overlap) # Number of frames to move forward in the spectrogram
+    window_length = int(window_length*fs/overlap) # Number of frames in the window for the mask calculation
     
     # Use an overlap save method where the first 5s are saved of every 10s window
     N_windows = spectrogram.shape[1]
-    # calculate the spectrogram for the whole file
-    # then, calculate the mask in chunks of 10s
-    # Using the accumulated mask apply the wiener filter
+    
+    # Calculate the mask in chunks
     mask = accumulate_mask(spectrogram, hop_length = hop_length, window_length = window_length)
     
-
-    signal_estimate, wiener_filt, sig_s, sig_n = wiener_filter(spectrogram, mask, alpha=alpha_wiener, Xi=Xi, beta=beta_wiener, verbose=True)
+    # Apply the Wiener filter using the accumulated mask
+    signal_estimate, wiener_filt, sig_s, sig_n = wiener_filter(spectrogram, mask, alpha=alpha_wiener, Xi=Xi, beta=beta_wiener)
         
-    if verbose:
-        return signal_estimate, wiener_filt, sig_s, sig_n, mask
-    else:
-        return signal_estimate
+
+    return signal_estimate, wiener_filt, sig_s, sig_n, mask
