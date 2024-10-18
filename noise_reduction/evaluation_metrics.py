@@ -26,14 +26,14 @@ def SNR(noise_pre, signal_pre, noise_post, signal_post, mask):
         The SNR of the broadband signal
     '''
     SNR_after = 10*np.log10(np.sum(np.abs(signal_post)**2, where=mask)/np.sum(np.abs(noise_post)**2, where=mask) )
-    print('SNR after beamforming:',SNR_after)
+    print('SNR after noise reduction:',SNR_after)
     SNR_before = 10*np.log10(np.sum(np.abs(signal_pre)**2, where=mask)/np.sum(np.abs(noise_pre)**2, where=mask) )
     print('SNR before processing', SNR_before)
     
     masked_snr = SNR_after - SNR_before
 
     SNR_after = 10*np.log10(np.sum(np.abs(signal_post)**2)/np.sum(np.abs(noise_post)**2) )
-    print('SNR non-masked after beamforming:',SNR_after)
+    print('SNR non-masked after Noise reduction:',SNR_after)
     SNR_before = 10*np.log10(np.sum(np.abs(signal_pre)**2)/np.sum(np.abs(noise_pre)**2) )
     print('SNR non-masked before processing', SNR_before)
     

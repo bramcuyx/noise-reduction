@@ -52,8 +52,8 @@ def estimate_mask(spectrogram, method = 'nmf', rank = 15, maxiter = 500, alpha =
 
     return mask
 
-@njit
-def wiener_filter(spectrogram, vad, alpha=0.1, Xi=1e-4, beta=0.92, verbose=False):
+# @njit
+def wiener_filter(spectrogram, mask, alpha=0.1, Xi=1e-4, beta=0.92, verbose=False):
     
     '''
     Apply a wiener filter to a spectrogram
@@ -195,7 +195,7 @@ def single_channel_denoising(wav_path, method = 'nmf', rank = 25, maxiter = 500,
     # calculate the spectrogram for the whole file
     # then, calculate the mask in chunks of 10s
     # Using the accumulated mask apply the wiener filter
-    mask = accumulate_mask(spectrogram, mask, hop_length = hop_length, window_length = window_length)
+    mask = accumulate_mask(spectrogram, hop_length = hop_length, window_length = window_length)
     
 
     signal_estimate, wiener_filt, sig_s, sig_n = wiener_filter(spectrogram, mask, alpha=alpha_wiener, Xi=Xi, beta=beta_wiener, verbose=True)
@@ -205,4 +205,59 @@ def single_channel_denoising(wav_path, method = 'nmf', rank = 25, maxiter = 500,
     else:
         return signal_estimate
 
+def single_channel_denoising_data(spectrogram, fs, alpha_wiener=0.1, Xi=1e-4, beta_wiener=0.92, resample = 48000, verbose = False):
+    '''
+    Denoise a single channel wav file
+    
+    Parameters
+    ----------
+    spectrogram: np.array
+        The spectrogram to denoise
+    fs: int
+        The sampling rate of the signal
+    method: str
+        The method to use to estimate the mask
+    rank: int
+        The rank of the NMF decomposition
+    maxiter: int
+        The maximum number of iterations
+    alpha: float
+        The alpha parameter of the NMF
+    beta: float
+        The beta parameter of the NMF
+    alpha_wiener: float
+        The alpha parameter of the wiener filter
+    Xi: float
+        The Xi parameter of the wiener filter
+    beta_wiener: float
+        The beta parameter of the wiener filter
+        
+    Returns
+    -------
+    signal_estimate: np.array
+        The estimated signal after denoising
+    '''
+    
+    NFFT = spectrogram.shape[0]
+    overlap = 64
+    Nframes = spectrogram.shape[1]
+    # Process the spectrogram in 10s chunks
+    index = 0
+    
+    hop_length = int(2.5*fs/overlap) # Number of frames to move forward in the spectrogram
+    window_length = int(5*fs/overlap) # Number of frames in the window for the mask calculation
+    
+    # Use an overlap save method where the first 5s are saved of every 10s window
+    N_windows = spectrogram.shape[1]
+    # calculate the spectrogram for the whole file
+    # then, calculate the mask in chunks of 10s
+    # Using the accumulated mask apply the wiener filter
+    mask = accumulate_mask(spectrogram, hop_length = hop_length, window_length = window_length)
+    
 
+    signal_estimate, wiener_filt, sig_s, sig_n = wiener_filter(spectrogram, mask, alpha=alpha_wiener, Xi=Xi, beta=beta_wiener, verbose=True)
+        
+    if verbose:
+        return signal_estimate, wiener_filt, sig_s, sig_n, mask
+    else:
+        return signal_estimate
