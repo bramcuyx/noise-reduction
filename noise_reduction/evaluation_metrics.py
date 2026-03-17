@@ -1,6 +1,3 @@
-# Implement in this file
-# SNR_improvement
-# probability of misclassification
 import numpy as np
 
 
@@ -122,7 +119,7 @@ def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post
         union_post = np.maximum(hist_post_sig, hist_post_noise)
 
         probability_post = np.sum(overlap_post) / np.sum(union_post)
-        probability_post = np.sum(overlap_pre) / np.sum(union_pre)
+        probability_pre = np.sum(overlap_pre) / np.sum(union_pre)
 
         prob_post[i] = probability_post * event_bins / total_eventbins
         prob_pre[i] = probability_pre * event_bins / total_eventbins

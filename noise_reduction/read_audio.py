@@ -16,7 +16,7 @@ def read_spectrogram(
     Parameters
     ----------
     wav_path: str
-        The path to the wav file    
+        The path to the wav file
     resample: bool
         Whether to resample the wav file
     new_samplerate: int
@@ -66,5 +66,7 @@ def read_spectrogram(
         data = data[:, 0]
 
     # Calculate the spectrogram
-    spectrogram = scipy.signal.stft(data, fs=samplerate, nperseg=n_fft, noverlap=overlap)[2]
+    spectrogram = scipy.signal.stft(
+        data, fs=samplerate, nperseg=n_fft, noverlap=overlap
+    )[2]
     return samplerate, spectrogram
