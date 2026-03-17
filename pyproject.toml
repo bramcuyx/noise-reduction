@@ -17,6 +17,7 @@ numba = "^0.60.0"
 black = "^25.1.0"
 isort = "^5.13.2"
 pre-commit = "^4.2.0"
+pathlib = "^1.0.1"
 
 [build-system]
 requires = ["poetry-core"]

@@ -150,12 +150,13 @@ def estimate_noise_masked(spectrogram, mask, alpha=0.1):
 def estimate_noise_silence(
     spectrogram,
     silence_period,
-    NFFT=128,
-    overlap=64,
+    NFFT=256,
+    overlap=128,
     fs=48000,
+    alpha=0.92,
 ):
     """
-    Estimate the noise power during silence periods
+    Estimate the noise power during silence period
 
     Parameters
     ----------
@@ -170,7 +171,7 @@ def estimate_noise_silence(
     fs: int
         The sampling frequency of the signal
     alpha: float
-        The alpha parameter for the noise estimation
+        The recursive update parameter for the noise estimation
 
 
     Returns
@@ -182,10 +183,13 @@ def estimate_noise_silence(
     silent_frames = int(silence_period * fs / (NFFT - overlap))
     for j in range(spectrogram.shape[0]):
         for i in range(silent_frames):
-            # recursive update of the noise estimate during the silence period
-            noise_estimate[j] = (
-                alpha * noise_estimate[j] + (1 - alpha) * np.abs(spectrogram[j, i]) ** 2
-            )
+            if i == 0:
+                noise_estimate[j] = np.abs(spectrogram[j, i]) ** 2
+            else:
+                # recursive update of the noise estimate during the silence period
+                noise_estimate[j] = (
+                    alpha * noise_estimate[j] + (1 - alpha) * np.abs(spectrogram[j, i]) ** 2
+                )
     return noise_estimate
 
 
@@ -331,12 +335,15 @@ def single_channel_denoising(
     alpha_wiener=0.1,
     Xi=1e-4,
     beta_wiener=0.92,
-    resample=48000,
+    resample=False,
+    new_samplerate=48000,
     verbose=False,
     hop_length=2.5,
     window_length=10,
     method="masked",
     silence_period=1,
+    nfft=128,
+    overlap=64
 ):
     """
     Denoise a single channel wav file
@@ -351,8 +358,10 @@ def single_channel_denoising(
         The Xi parameter of the wiener filter
     beta_wiener: float
         The beta parameter of the wiener filter
-    resample: int
-        The resampling rate
+    resample: bool
+        Whether to resample before denoising
+    new_samplerate: int
+        Target sampling rate used when resample is True
     hop_length: float
         The hop length in seconds
     window_length: float
@@ -369,7 +378,12 @@ def single_channel_denoising(
 
     # Read the wav file and resample if needed
     samplerate, spectrogram = read_spectrogram(
-        wav_path, resample=resample, overlap=64, n_fft=128, multichannel=False
+        wav_path,
+        resample=resample,
+        new_samplerate=new_samplerate,
+        overlap=overlap,
+        n_fft=nfft,
+        multichannel=False,
     )
 
     # Process the spectrogram in chunks
@@ -396,8 +410,8 @@ def single_channel_denoising(
         sig_n = estimate_noise_silence(
             spectrogram,
             silence_period=silence_period,
-            NFFT=128,
-            overlap=64,
+            NFFT=nfft,
+            overlap=overlap,
             fs=samplerate,
         )
 
