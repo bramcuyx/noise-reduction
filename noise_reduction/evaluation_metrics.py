@@ -1,5 +1,5 @@
 import numpy as np
-
+import single_channel as sc
 
 def SNR(noise_pre, signal_pre, noise_post, signal_post, mask):
     """
@@ -128,3 +128,6 @@ def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post
     prob_pre = np.sum(prob_pre)
 
     return prob_pre - prob_post
+
+    
+    
