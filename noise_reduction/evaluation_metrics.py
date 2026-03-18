@@ -1,7 +1,7 @@
 import numpy as np
 import single_channel as sc
 
-def SNR(noise_pre, signal_pre, noise_post, signal_post, mask):
+def SNR(noise_pre, signal_pre, noise_post, signal_post, mask, verbose=False):
     """
     Calculate the signal-to-noise ratio
 
@@ -27,26 +27,30 @@ def SNR(noise_pre, signal_pre, noise_post, signal_post, mask):
         np.sum(np.abs(signal_post) ** 2, where=mask)
         / np.sum(np.abs(noise_post) ** 2, where=mask)
     )
-    print("SNR after noise reduction:", SNR_after)
+    if verbose:
+        print("SNR after noise reduction:", SNR_after)
     SNR_before = 10 * np.log10(
         np.sum(np.abs(signal_pre) ** 2, where=mask)
         / np.sum(np.abs(noise_pre) ** 2, where=mask)
     )
-    print("SNR before processing", SNR_before)
+    if verbose:
+        print("SNR before processing", SNR_before)
 
     masked_snr = SNR_after - SNR_before
 
-    SNR_after = 10 * np.log10(
+    SNR_after_nonmasked = 10 * np.log10(
         np.sum(np.abs(signal_post) ** 2) / np.sum(np.abs(noise_post) ** 2)
     )
-    print("SNR non-masked after Noise reduction:", SNR_after)
-    SNR_before = 10 * np.log10(
+    if verbose:
+        print("SNR non-masked after Noise reduction:", SNR_after_nonmasked)
+    SNR_before_nonmasked = 10 * np.log10(
         np.sum(np.abs(signal_pre) ** 2) / np.sum(np.abs(noise_pre) ** 2)
     )
-    print("SNR non-masked before processing", SNR_before)
+    if verbose:
+        print("SNR non-masked before processing", SNR_before_nonmasked)
 
-    broadband_snr = SNR_after - SNR_before
-    return masked_snr, broadband_snr
+    broadband_snr = SNR_after_nonmasked - SNR_before_nonmasked
+    return SNR_after, SNR_before, SNR_after_nonmasked, SNR_before_nonmasked
 
 
 def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post, mask):
