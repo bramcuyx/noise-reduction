@@ -1,5 +1,5 @@
 import numpy as np
-import single_channel as sc
+import noise_reduction.single_channel as sc
 
 def SNR(noise_pre, signal_pre, noise_post, signal_post, mask, verbose=False):
     """

@@ -348,8 +348,8 @@ def single_channel_denoising(
     window_length=10,
     method="masked",
     silence_period=1,
-    nfft=128,
-    overlap=64,
+    nfft=256,
+    overlap=128,
 ):
     """
     Denoise a single channel wav file
@@ -380,6 +380,13 @@ def single_channel_denoising(
     -------
     signal_estimate: np.ndarray
         The estimated signal after denoising
+    wiener_filt: np.ndarray
+        The estimated wiener filter
+    sig_n: np.ndarray
+        The noise power estimate
+    mask: np.ndarray
+        The activity detection mask (only returned when method is "masked")
+        
     """
 
     # Read the wav file and resample if needed
