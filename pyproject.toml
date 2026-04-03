@@ -1,24 +1,35 @@
-[tool.poetry]
+[project]
 name = "noise-reduction"
 version = "0.1.0"
 description = ""
-authors = ["Bram Cuyx <bram.cuyx@vliz.be>"]
 readme = "README.md"
+requires-python = ">=3.10,<4.0"
+dependencies = [
+	"scipy>=1.14.1,<2.0.0",
+	"jax>=0.4.34,<0.5.0",
+	"nmf @ git+ssh://git@github.com/bramcuyx/nmf.git@master",
+	"numba>=0.60.0,<0.61.0",
+]
 
-[tool.poetry.dependencies]
-python = ">=3.10,<4.0"
-scipy = "^1.14.1"
-jax = "^0.4.34"
-nmf = {git = "git@github.com:bramcuyx/nmf.git", branch="master"}
-numba = "^0.60.0"
+[project.optional-dependencies]
+dev = [
+	"black>=25.1.0,<26.0.0",
+	"isort>=5.13.2,<6.0.0",
+	"pre-commit>=4.2.0,<5.0.0",
+	"pathlib>=1.0.1,<2.0.0",
+]
 
+[dependency-groups]
+dev = [
+	"black>=25.1.0,<26.0.0",
+	"isort>=5.13.2,<6.0.0",
+	"pre-commit>=4.2.0,<5.0.0",
+	"pathlib>=1.0.1,<2.0.0",
+]
 
-[tool.poetry.group.dev.dependencies]
-black = "^25.1.0"
-isort = "^5.13.2"
-pre-commit = "^4.2.0"
-pathlib = "^1.0.1"
+[tool.setuptools.packages.find]
+include = ["noise_reduction*"]
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"

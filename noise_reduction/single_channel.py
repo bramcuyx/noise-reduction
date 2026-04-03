@@ -1,61 +1,6 @@
 import numpy as np
-from nmf import nmf
-from numba import njit
 
 from noise_reduction.read_audio import read_spectrogram
-
-# Start with activity detection on a fixed chunk of spectrogram
-# 10s, 128 fft bins, 64 bins overlap, 48khz sampling rate
-# 10s = 480000 samples ==> this corresponds to 7500 frames of
-
-
-def estimate_mask(
-    spectrogram, method="nmf", rank=15, maxiter=500, alpha=1e-2, beta=1e-8
-):
-    """
-    Estimate the mask of the signal in a spectrogram
-
-    Parameters
-    ----------
-    spectrogram: np.array
-        The spectrogram to estimate the mask on
-    method: str
-        The method to use to estimate the mask
-    rank: int
-        The rank of the NMF decomposition
-    maxiter: int
-        The maximum number of iterations
-    alpha: float
-        The alpha parameter of the NMF
-    beta: float
-        The beta parameter of the NMF
-
-    Returns
-    -------
-    mask: np.array
-        The mask of the signal in the spectrogram
-    """
-    if method == "nmf":
-        # Estimate the mask using NMF
-        B, G = nmf.nmf_approximation(
-            np.abs(spectrogram), rank=rank, maxiter=maxiter, alpha=alpha, beta=beta
-        )
-        # Order the dictionary and activation matrix by the energy of the dictionary
-        B_ordered = B[:, np.argsort(np.sum(B**2, axis=0) * np.sum(G, axis=1))]
-        G_ordered = G[np.argsort(np.sum(B**2, axis=0) * np.sum(G, axis=1)), :]
-
-        # Get the low rank reconstucted spectrogram --> assumption here is that noise shows up as high total energy
-        reconstruction = np.log10(B_ordered[:, 0:13] @ G_ordered[0:13, :])
-
-        # Find outliers
-        mu = reconstruction.mean(axis=1)
-        sig = reconstruction.std(axis=1)
-        boundary = mu + 1.25 * sig  # frequency dependent boundary
-
-        # Create the mask
-        mask = reconstruction > boundary[:, np.newaxis]
-
-    return mask
 
 
 def estimate_wiener_filter(noise_est, spectrogram, Xi=1e-4, beta=0.92):
@@ -296,46 +241,6 @@ def wiener_filter_masked(spectrogram, mask, alpha=0.1, Xi=1e-4, beta=0.92):
     return signal_estimate, wiener_filter, sig_s, sig_n
 
 
-def accumulate_mask(spectrogram, hop_length, window_length):
-    """
-    Accumulate the mask over the spectrogram
-
-    Parameters
-    ----------
-    spectrogram: np.array
-        The spectrogram to accumulate the mask over
-    hop_length: int
-        The number of frames to move forward in the spectrogram
-    window_length: int
-        The number of frames in the window for the mask calculation
-
-
-    Returns
-    -------
-    mask_accumulator: np.array
-        The accumulated mask
-    """
-    NFFT = spectrogram.shape[0]
-    L = spectrogram.shape[1]
-    mask_accumulator = np.zeros((NFFT, L), dtype=bool)
-    index = 0
-    N_windows = spectrogram.shape[1]
-    while index + hop_length < N_windows:
-        if index + window_length < N_windows:
-            current_mask = estimate_mask(spectrogram[:, index : index + window_length])
-            mask_accumulator[:, index : index + hop_length] = current_mask[
-                :, :hop_length
-            ]
-        elif index + window_length > N_windows:
-            # Current window is the last window
-            current_mask = estimate_mask(spectrogram[:, index:])
-            mask_accumulator[:, index:] = current_mask
-
-        index += hop_length
-
-    return mask_accumulator
-
-
 def single_channel_denoising(
     wav_path,
     alpha=0.1,
@@ -350,9 +255,10 @@ def single_channel_denoising(
     silence_period=1,
     nfft=256,
     overlap=128,
+    mask=None,
 ):
     """
-    Denoise a single channel wav file
+    Denoise a single channel wav file using a wiener filter with noise estimation based on either a mask or a silence period. The spectrogram is processed in chunks to estimate the mask and noise power.
 
     Parameters
     ----------
@@ -382,11 +288,11 @@ def single_channel_denoising(
         The estimated signal after denoising
     wiener_filt: np.ndarray
         The estimated wiener filter
+    sig_s: np.ndarray
+        The signal power estimate, only returned when masked method is used
     sig_n: np.ndarray
         The noise power estimate
-    mask: np.ndarray
-        The activity detection mask (only returned when method is "masked")
-        
+
     """
 
     # Read the wav file and resample if needed
@@ -407,17 +313,13 @@ def single_channel_denoising(
         window_length * samplerate / 64
     )  # Number of frames in the window for the mask calculation
 
-    if method == "masked":
-        # Calculate the mask in chunks
-        mask = accumulate_mask(
-            spectrogram, hop_length=hop_length, window_length=window_length
-        )
+    if method == "masked" and mask is not None:
 
-        # Apply the Wiener filter using the accumulated mask
+        # Apply the Wiener filter using the mask
         signal_estimate, wiener_filt, sig_s, sig_n = wiener_filter_masked(
             spectrogram, mask, alpha=alpha, Xi=Xi, beta=beta
         )
-        return signal_estimate, wiener_filt, sig_s, sig_n, mask
+        return signal_estimate, wiener_filt, sig_s, sig_n
     elif method == "silence":
         # Estimate the noise power during the silence period
         sig_n = estimate_noise_silence(
@@ -436,3 +338,5 @@ def single_channel_denoising(
         signal_estimate = apply_wiener_filter(spectrogram, wiener_filt)
 
         return signal_estimate, wiener_filt, sig_n
+    else:
+        raise ValueError("Invalid method. Options are 'masked' and 'silence'")

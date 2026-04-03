@@ -1,5 +1,7 @@
 import numpy as np
+
 import noise_reduction.single_channel as sc
+
 
 def SNR(noise_pre, signal_pre, noise_post, signal_post, mask, verbose=False):
     """
@@ -18,20 +20,25 @@ def SNR(noise_pre, signal_pre, noise_post, signal_post, mask, verbose=False):
 
     Returns
     -------
-    masked_snr: float
-        The SNR where signal is active
-    broadband_snr: float
-        The SNR of the broadband signal
+    SNR_after: float
+        The SNR after applying the noise reduction
+    SNR_before: float
+        The SNR before applying the noise reduction
+    SNR_after_nonmasked: float
+        The SNR after applying the noise reduction without masking
+    SNR_before_nonmasked: float
+        The SNR before applying the noise reduction without masking
+
     """
     SNR_after = 10 * np.log10(
-        np.sum(np.abs(signal_post) ** 2, where=mask)
-        / np.sum(np.abs(noise_post) ** 2, where=mask)
+        np.mean(np.abs(signal_post) ** 2, where=mask)
+        / np.mean(np.abs(noise_post) ** 2, where=mask)
     )
     if verbose:
         print("SNR after noise reduction:", SNR_after)
     SNR_before = 10 * np.log10(
-        np.sum(np.abs(signal_pre) ** 2, where=mask)
-        / np.sum(np.abs(noise_pre) ** 2, where=mask)
+        np.mean(np.abs(signal_pre) ** 2, where=mask)
+        / np.mean(np.abs(noise_pre) ** 2, where=mask)
     )
     if verbose:
         print("SNR before processing", SNR_before)
@@ -39,23 +46,87 @@ def SNR(noise_pre, signal_pre, noise_post, signal_post, mask, verbose=False):
     masked_snr = SNR_after - SNR_before
 
     SNR_after_nonmasked = 10 * np.log10(
-        np.sum(np.abs(signal_post) ** 2) / np.sum(np.abs(noise_post) ** 2)
+        np.mean(np.abs(signal_post) ** 2) / np.mean(np.abs(noise_post) ** 2)
     )
     if verbose:
         print("SNR non-masked after Noise reduction:", SNR_after_nonmasked)
     SNR_before_nonmasked = 10 * np.log10(
-        np.sum(np.abs(signal_pre) ** 2) / np.sum(np.abs(noise_pre) ** 2)
+        np.mean(np.abs(signal_pre) ** 2) / np.mean(np.abs(noise_pre) ** 2)
     )
     if verbose:
         print("SNR non-masked before processing", SNR_before_nonmasked)
 
-    broadband_snr = SNR_after_nonmasked - SNR_before_nonmasked
     return SNR_after, SNR_before, SNR_after_nonmasked, SNR_before_nonmasked
+
+
+def SNR_framed(
+    noise_pre,
+    signal_pre,
+    noise_post,
+    signal_post,
+    start_frame,
+    end_frame,
+    masked=False,
+    mask=None,
+):
+    """
+    Calculate the signal-to-noise ratio for a specific time frame
+
+    Parameters
+    ----------
+    noise_pre: np.array
+        The noise before applying the noise reduction
+    signal_pre: np.array
+        The signal before applying the noise reduction
+    noise_post: np.array
+        The noise after applying the noise reduction
+    signal_post: np.array
+        The signal after applying the noise reduction
+    start_frame: int
+        The start index of the time frame
+    end_frame: int
+        The end index of the time frame
+
+    Returns
+    -------
+    SNR_POST: float
+        The SNR where signal is active after noise reduction
+    SNR_PRE: float
+        The SNR where signal is active before noise reduction
+    """
+    mask = mask == 1.0
+    if masked:
+        SNR_PRE = 10 * np.log10(
+            np.mean(
+                np.abs(signal_pre[:, start_frame:end_frame]) ** 2,
+                where=mask[:, start_frame:end_frame],
+            )
+            / np.mean(np.abs(noise_pre[:, start_frame:end_frame]) ** 2)
+        )
+        SNR_POST = 10 * np.log10(
+            np.mean(
+                np.abs(signal_post[:, start_frame:end_frame]) ** 2,
+                where=mask[:, start_frame:end_frame],
+            )
+            / np.mean(np.abs(noise_post[:, start_frame:end_frame]) ** 2)
+        )
+    else:
+        SNR_PRE = 10 * np.log10(
+            np.mean(np.abs(signal_pre[:, start_frame:end_frame]) ** 2)
+            / np.mean(np.abs(noise_pre[:, start_frame:end_frame]) ** 2)
+        )
+        SNR_POST = 10 * np.log10(
+            np.mean(np.abs(signal_post[:, start_frame:end_frame]) ** 2)
+            / np.mean(np.abs(noise_post[:, start_frame:end_frame]) ** 2)
+        )
+
+    return SNR_POST, SNR_PRE
 
 
 def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post, mask):
     """
     Calculate the probability of misclassification
+    WIP
 
     Parameters
     ----------
@@ -102,17 +173,17 @@ def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post
         demasked_pre = total_pre[i, :][inverse_mask]
         demasked_post = total_post[i, :][inverse_mask]
 
-        hist_pre_sig, bins_pre = np.histogram(
+        hist_pre_sig, _ = np.histogram(
             masked_pre[i, :], bins=100, range=range_hist_pre, density=True
         )
-        hist_post_sig, bins_post = np.histogram(
+        hist_post_sig, _ = np.histogram(
             masked_post[i, :], bins=100, range=range_hist_post, density=True
         )
 
-        hist_pre_noise, bins_pre = np.histogram(
+        hist_pre_noise, _ = np.histogram(
             demasked_pre[i, :], bins=100, range=range_hist_pre, density=True
         )
-        hist_post_noise, bins_post = np.histogram(
+        hist_post_noise, _ = np.histogram(
             demasked_post[i, :], bins=100, range=range_hist_post, density=True
         )
 
@@ -132,6 +203,3 @@ def misclassification_probability(noise_pre, signal_pre, noise_post, signal_post
     prob_pre = np.sum(prob_pre)
 
     return prob_pre - prob_post
-
-    
-    
