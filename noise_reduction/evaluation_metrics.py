@@ -68,6 +68,7 @@ def SNR_framed(
     end_frame,
     masked=False,
     mask=None,
+    masked_noise = False,
 ):
     """
     Calculate the signal-to-noise ratio for a specific time frame
@@ -86,6 +87,12 @@ def SNR_framed(
         The start index of the time frame
     end_frame: int
         The end index of the time frame
+    masked: bool
+        Whether to calculate the SNR only for the masked region
+    mask: np.array
+        The mask indicating the active signal regions (1 for active, 0 for inactive)
+    masked_noise: bool
+        Whether to calculate the SNR for noise only in the masked region (default: False)
 
     Returns
     -------
@@ -95,7 +102,7 @@ def SNR_framed(
         The SNR where signal is active before noise reduction
     """
     mask = mask == 1.0
-    if masked:
+    if masked and not masked_noise:
         SNR_PRE = 10 * np.log10(
             np.mean(
                 np.abs(signal_pre[:, start_frame:end_frame]) ** 2,
@@ -109,6 +116,27 @@ def SNR_framed(
                 where=mask[:, start_frame:end_frame],
             )
             / np.mean(np.abs(noise_post[:, start_frame:end_frame]) ** 2)
+        )
+    elif masked and masked_noise:
+        SNR_PRE = 10 * np.log10(
+            np.mean(
+                np.abs(signal_pre[:, start_frame:end_frame]) ** 2,
+                where=mask[:, start_frame:end_frame],
+            )
+            / np.mean(
+                np.abs(noise_pre[:, start_frame:end_frame]) ** 2,
+                where=mask[:, start_frame:end_frame],
+            )
+        )
+        SNR_POST = 10 * np.log10(
+            np.mean(
+                np.abs(signal_post[:, start_frame:end_frame]) ** 2,
+                where=mask[:, start_frame:end_frame],
+            )
+            / np.mean(
+                np.abs(noise_post[:, start_frame:end_frame]) ** 2,
+                where=mask[:, start_frame:end_frame],
+            )
         )
     else:
         SNR_PRE = 10 * np.log10(
